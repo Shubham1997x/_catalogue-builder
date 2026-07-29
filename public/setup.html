@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Catalogue Builder — Setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body class="login-body">
+  <form id="setup-form" class="login-form setup-form">
+    <h1>First-time setup</h1>
+    <p class="sub">This runs once. It creates the first named account (you) — everyone else gets their own account added afterward from inside the app, and each account logs into their own Claude session, never a shared API key.</p>
+
+    <label>Your username
+      <input name="username" autocomplete="username" required autofocus />
+    </label>
+    <label>Password
+      <input name="password" type="password" autocomplete="new-password" minlength="8" required />
+    </label>
+    <label>Confirm password
+      <input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required />
+    </label>
+
+    <label>Work directory <span class="field-hint">(where client projects &amp; the master template live on this server)</span>
+      <input name="workRoot" placeholder="/root" />
+    </label>
+
+    <p id="setup-error" class="error" hidden></p>
+    <button type="submit">Finish setup</button>
+  </form>
+  <script>
+    const form = document.getElementById("setup-form");
+    const errorEl = document.getElementById("setup-error");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorEl.hidden = true;
+      const data = new FormData(form);
+      const password = data.get("password");
+      const confirmPassword = data.get("confirmPassword");
+      if (password !== confirmPassword) {
+        errorEl.textContent = "Passwords don't match.";
+        errorEl.hidden = false;
+        return;
+      }
+      const res = await fetch("/api/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: data.get("username"),
+          password,
+          workRoot: data.get("workRoot") || "",
+        }),
+      });
+      if (res.ok) {
+        location.href = "/login.html";
+      } else {
+        const body = await res.json().catch(() => ({}));
+        errorEl.textContent = body.error || "Setup failed.";
+        errorEl.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Catalogue Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/vendor/xterm/css/xterm.css" />
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="sidebar-header">
+        <h1>Catalogue Builder</h1>
+        <button id="settings-btn" title="Add a teammate">⚙</button>
+        <button id="logout-btn" class="ghost" title="Log out">⏻</button>
+      </div>
+      <button id="new-session-btn">+ New client</button>
+      <button id="edit-template-btn" class="ghost" title="Open a Claude session scoped to the shared master template">Edit master template</button>
+      <div class="sidebar-label">Register</div>
+      <div id="session-list"></div>
+    </aside>
+
+    <main id="main-panel">
+      <div id="panels"></div>
+    </main>
+  </div>
+
+  <template id="create-form-template">
+    <section class="panel">
+      <header>
+        <h2>New client catalogue</h2>
+        <p class="sub">Scaffolds from <code>_template-catalogue</code>, then hands off to a live Claude Code session.</p>
+      </header>
+      <form class="create-form">
+        <label>Client / business name
+          <input name="clientName" required placeholder="Deepa Traders" />
+        </label>
+        <label>Subdomain (auto-suggested — edit if you want it shorter)
+          <div class="subdomain-row">
+            <input name="slug" class="slug-input" placeholder="deepa-traders" pattern="[a-z0-9-]+" />
+            <span class="subdomain-suffix">.wantace.org</span>
+          </div>
+        </label>
+        <label>WhatsApp number (with country code)
+          <input name="whatsapp" placeholder="+91 98765 43210" />
+        </label>
+        <div class="row">
+          <label>Owner
+            <input name="owner" placeholder="optional" />
+          </label>
+          <label>Email
+            <input name="email" placeholder="optional" />
+          </label>
+        </div>
+        <label>Address
+          <input name="address" placeholder="optional" />
+        </label>
+        <label>Brand feel / vibe
+          <input name="brandVibe" placeholder="e.g. earthy greens, sporty, premium walnut tones" />
+        </label>
+
+        <fieldset>
+          <legend>Product source</legend>
+          <label class="radio"><input type="radio" name="sourceType" value="images" checked /> Local image folder</label>
+          <label class="radio"><input type="radio" name="sourceType" value="url" /> Website URL to scrape</label>
+          <label class="radio"><input type="radio" name="sourceType" value="pdf" /> Product PDF / catalog file</label>
+
+          <div class="drop-zone">
+            <p><span class="drop-zone-text">Drag &amp; drop product images here, or</span> <label class="file-pick">browse<input type="file" class="file-input" multiple accept="image/*" hidden /></label></p>
+            <ul class="drop-file-list"></ul>
+          </div>
+          <input name="sourceValue" class="source-value-input" placeholder="path, URL, or PDF path" />
+        </fieldset>
+
+        <button type="submit">Create &amp; start session</button>
+      </form>
+    </section>
+  </template>
+
+  <template id="session-panel-template">
+    <section class="panel session-panel">
+      <div class="terminal-header">
+        <span class="slug-label"></span>
+        <button class="preview-btn ghost">Preview</button>
+        <button class="deploy-btn">Deploy</button>
+        <button class="close-session-btn ghost" title="Kill this session's terminal and dev server now, instead of waiting for the 15-minute idle timeout">Close session</button>
+      </div>
+      <div class="split">
+        <div class="pane pane-terminal">
+          <div class="pane-header">
+            <span class="pane-dots"><i></i><i></i><i></i></span>
+            <span class="pane-title">Session</span>
+          </div>
+          <div class="terminal-el"></div>
+        </div>
+        <div class="pane pane-preview">
+          <div class="pane-header pane-header-browser">
+            <span class="pane-dots"><i></i><i></i><i></i></span>
+            <span class="pane-url">No preview running</span>
+            <button type="button" class="pane-refresh ghost small" title="Reload preview" hidden>⟳</button>
+            <a class="pane-open-link ghost small" href="#" target="_blank" title="Open in new tab" hidden>↗</a>
+          </div>
+          <iframe class="preview-frame" hidden></iframe>
+          <div class="pane-empty">Click <strong>Preview</strong> above once the dev server is running.</div>
+        </div>
+      </div>
+      <div class="deployed-info-row">
+        <a class="live-link" href="#" target="_blank" hidden>Live site: <span class="live-url-text"></span> ↗</a>
+        <span class="admin-password-row">
+          <button type="button" class="password-toggle ghost small">Show admin password</button>
+          <code class="password-value" hidden></code>
+        </span>
+        <span class="build-time-row" hidden>Time to build: <span class="build-time-value"></span></span>
+        <span class="deploy-time-row" hidden>Time to deploy: <span class="deploy-time-value"></span></span>
+      </div>
+      <pre class="deploy-log" hidden></pre>
+    </section>
+  </template>
+
+  <div id="settings-modal" class="modal" hidden>
+    <div class="modal-body">
+      <h2>Add a teammate</h2>
+      <p class="sub">Creates another named account. They'll log in with these credentials, then run their own <code>claude login</code> the first time they open a terminal — no API key needed.</p>
+      <label>Username
+        <input id="new-user-username" placeholder="e.g. priya" />
+      </label>
+      <label>Password
+        <input id="new-user-password" type="password" minlength="8" />
+      </label>
+      <p id="add-user-error" class="error" hidden></p>
+      <p id="add-user-success" class="sub" hidden>Account created.</p>
+      <div class="modal-actions">
+        <button id="api-key-cancel" class="ghost">Close</button>
+        <button id="api-key-save">Add teammate</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/xterm/lib/xterm.js"></script>
+  <script src="/vendor/xterm-addon-fit/lib/addon-fit.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

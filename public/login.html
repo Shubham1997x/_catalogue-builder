@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Catalogue Builder — Login</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body class="login-body">
+  <form id="login-form" class="login-form">
+    <h1>Catalogue Builder</h1>
+    <label>Username
+      <input name="username" autocomplete="username" autofocus required />
+    </label>
+    <label>Password
+      <input name="password" type="password" autocomplete="current-password" required />
+    </label>
+    <p id="login-error" class="error" hidden>Wrong username or password.</p>
+    <button type="submit">Enter</button>
+  </form>
+  <script>
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const data = new FormData(e.target);
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: data.get("username"), password: data.get("password") }),
+      });
+      if (res.ok) {
+        location.href = "/";
+      } else {
+        document.getElementById("login-error").hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>
